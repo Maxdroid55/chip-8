@@ -30,16 +30,24 @@ func (m *MachineState) executeInstruction() {
 	instruction := m.getInstruction()
 	opcode := instruction >> 12
 
-	// TODO: create func to do the extraction (ideally dynamic)
+	// TODO: create func to do the extraction (ideally dynamic) and masking
 	value := instruction & 0x00FF
 	register := (instruction >> 8) & 0x000F
 
 	switch opcode {
 	case 1:
+		// 1NNN
 		m.programCounter = instruction & 0x0FFF
+	case 2:
+		// 2NNN
+		m.stack[m.stackPointer] = m.programCounter
+		m.programCounter = instruction & 0x0FFF
+		m.stackPointer += 1
 	case 6:
+		// 6XKK
 		m.registers[register] = uint8(value)
 	case 7:
+		// 7XKK
 		m.registers[register] += uint8(value)
 	}
 }
@@ -48,26 +56,13 @@ func main() {
 	var m MachineState
 	m.init()
 
-	m.memory[0x200] = 0x60
-	m.memory[0x201] = 0x0A
-
-	m.memory[0x202] = 0x63
-	m.memory[0x203] = 0xF2
-
-	m.memory[0x204] = 0x73
-	m.memory[0x205] = 0x05
-
-	m.memory[0x206] = 0x12
-	m.memory[0x207] = 0x34
+	m.memory[0x200] = 0x23
+	m.memory[0x201] = 0x00
 
 	m.executeInstruction()
-	m.executeInstruction()
-	m.executeInstruction()
-	m.executeInstruction()
 
-	// fmt.Printf("%#x\n%#x\n", m.registers[0], m.registers[3])
-	// fmt.Printf("%#x\n", m.registers)
-	// fmt.Printf("%#x\n", m.registers[3])
 	fmt.Printf("program counter: %#x\n", m.programCounter)
+	fmt.Printf("stack: %#x\n", m.stack)
+	fmt.Printf("stack pointer: %#x\n", m.stackPointer)
 
 }
