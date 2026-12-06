@@ -7,7 +7,7 @@
 *.dll
 *.so
 *.dylib
-*chip-8
+*chip-8*
 
 # Test binary, built with `go test -c`
 *.test
