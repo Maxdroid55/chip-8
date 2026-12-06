@@ -1,7 +1,5 @@
 package main
 
-import "fmt"
-
 type MachineState struct {
 	memory         [4096]byte // 4kb of memory
 	registers      [16]byte   // values the program is currently working with
@@ -26,12 +24,21 @@ func (m *MachineState) getInstruction() uint16 {
 	return instruction
 }
 
+func (m *MachineState) executeInstruction() {
+	instruction := m.getInstruction()
+
+	opcode := instruction >> 12
+
+	switch opcode {
+	case 6:
+		value := instruction & 0x00FF
+		register := (instruction >> 8) & 0x000F
+
+		m.registers[register] = uint8(value)
+	}
+}
+
 func main() {
 	var m MachineState
 	m.init()
-
-	m.memory[0x200] = 0x60
-	m.memory[0x201] = 0x0A
-
-	fmt.Printf("%#x \n", m.getInstruction())
 }
