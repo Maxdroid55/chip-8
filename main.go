@@ -12,6 +12,13 @@ type MachineState struct {
 	display        [32][64]bool
 }
 
-func main() {
+func (m *MachineState) init() {
+	// func to set the initial value for the programCounter
+	// CHIP-8 programs normally start at addreass 0x200 (512)
+	m.programCounter = 0x200
+}
 
+func main() {
+	var m MachineState
+	m.init()
 }
