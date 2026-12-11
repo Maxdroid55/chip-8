@@ -65,7 +65,7 @@ func (m *MachineState) executeInstruction() {
 		}
 
 	case 5:
-		// 5XYO - skip next instruction if register VX == VY
+		// 5XY0 - skip next instruction if register VX == VY
 		registerY := (instruction >> 4) & 0x000F
 		if m.registers[registerX] == m.registers[registerY] {
 			m.programCounter += 2
@@ -79,12 +79,82 @@ func (m *MachineState) executeInstruction() {
 		// 7XKK - add the value KK to the value that's in register VX
 		m.registers[registerX] += uint8(value)
 
+	case 8:
+		subOpCode := instruction & 0x000F
+		registerY := (instruction >> 4) & 0x000F
+
+		switch subOpCode {
+		case 0:
+			// 8XY0 - copies VY into VX
+			m.registers[registerX] = m.registers[registerY]
+
+		case 1:
+			// 8XY1 - set VX to the bitwise OR of VX and VY
+			m.registers[registerX] |= m.registers[registerY]
+
+		case 2:
+			// 8XY2 - set VX to the bitwise AND of VX and VY
+			m.registers[registerX] &= m.registers[registerY]
+
+		case 3:
+			// 8XY3 - set VX to the bitwise XOR of VX and VY
+			m.registers[registerX] ^= m.registers[registerY]
+
+		case 4:
+			// 8XY4 - addition with carry.
+			// The sum is store stored in a wider temp value to detect overflow before storing the byte.
+			sum := uint16(m.registers[registerX]) + uint16(m.registers[registerY])
+			// The carry flag is in VF, which is register index 15 which is the last entry
+			if sum > 0xFF {
+				m.registers[15] = 1
+			} else {
+				m.registers[15] = 0
+			}
+			m.registers[registerX] = byte(sum)
+
+		case 5:
+			// 8XY5 - subtract VY from VX and store the result in VX.
+			// Set VF to 1 when VX is >= VY, otherwise set it to 0 when a borrow occurs (VX < VY)
+			m.registers[registerX] -= m.registers[registerY]
+			if m.registers[registerX] >= m.registers[registerY] {
+				m.registers[15] = 1
+			} else {
+				m.registers[15] = 0
+			}
+
+		case 6:
+			// 8XY6 - a right shift.
+			// It shifts VX right by one bit, stores the result in VX, and puts VX’s original least significant bit into VF.
+			m.registers[15] = m.registers[registerX] & 1
+			m.registers[registerX] >>= 1
+
+		case 7:
+			// 8XY7 - the reverse subtraction: set VX to VY − VX.
+			// VF is 1 when VY is greater than or equal to VX, and 0 if the subtraction borrows.
+			m.registers[registerX] = m.registers[registerY] - m.registers[registerX]
+			if m.registers[registerY] >= m.registers[registerX] {
+				m.registers[15] = 1
+			} else {
+				m.registers[15] = 0
+			}
+
+		case 0xE:
+			// 8XYE - shifts VX left by one and stores VX’s original most significant bit in VF.
+			m.registers[15] = m.registers[registerX] >> 7 & 1
+			m.registers[registerX] <<= 1
+
+		}
+
 	case 9:
-		// 5XYO - skip next instruction if register VX != VY
+		// 9XY0 - skip next instruction if register VX != VY
 		registerY := (instruction >> 4) & 0x000F
 		if m.registers[registerX] != m.registers[registerY] {
 			m.programCounter += 2
 		}
+
+	case 0xA:
+		// ANNN - store NNN in registers
+		m.indexRegister = instruction & 0x0FFF
 	}
 }
 
@@ -92,31 +162,18 @@ func main() {
 	var m MachineState
 	m.init()
 
-	m.memory[0x200] = 0x60
-	m.memory[0x201] = 0x0a
-
+	m.memory[0x200] = 0x61
+	m.memory[0x201] = 0x81
 	m.executeInstruction()
 
-	m.memory[0x202] = 0x63
-	m.memory[0x203] = 0x0b
-
-	m.executeInstruction()
-	fmt.Printf("program counter: %#x\n", m.programCounter)
-
-	m.memory[0x204] = 0x90
-	m.memory[0x205] = 0x30
-
-	m.executeInstruction()
-	fmt.Printf("program counter: %#x\n", m.programCounter)
-
-	// fmt.Printf("program counter: %#x\n", m.programCounter)
-
-	// m.memory[0x300] = 0x00
-	// m.memory[0x301] = 0xee
-
+	// m.memory[0x202] = 0x62
+	// m.memory[0x203] = 0x30
 	// m.executeInstruction()
+	fmt.Printf("registers(after): % #X\n", m.registers)
 
-	// fmt.Printf("program counter: %#x\n", m.programCounter)
-	// fmt.Printf("stack: %#x\n", m.stack)
-	// fmt.Printf("stack pointer: %#x\n", m.stackPointer)
+	m.memory[0x202] = 0x81
+	m.memory[0x203] = 0x2E
+	m.executeInstruction()
+
+	fmt.Printf("registers(after): % #X\n", m.registers)
 }
