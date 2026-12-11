@@ -35,19 +35,36 @@ func (m *MachineState) executeInstruction() {
 	register := (instruction >> 8) & 0x000F
 
 	switch opcode {
+	case 0:
+		// return instruction
+		if instruction == 0x00EE {
+			m.stackPointer--
+			m.programCounter = m.stack[m.stackPointer]
+			m.stack[m.stackPointer] = 0
+		}
 	case 1:
-		// 1NNN
+		// 1NNN - jump to address NNN
 		m.programCounter = instruction & 0x0FFF
 	case 2:
-		// 2NNN
+		// 2NNN - calls NNN (subroutine)
 		m.stack[m.stackPointer] = m.programCounter
 		m.programCounter = instruction & 0x0FFF
-		m.stackPointer += 1
+		m.stackPointer++
+	case 3:
+		// 3XKK - skip next instruction if register VX == KK
+		if m.registers[register] == byte(value) {
+			m.programCounter += 2
+		}
+	case 4:
+		// 4XKK - skip next instruction if register VX != KK
+		if m.registers[register] != byte(value) {
+			m.programCounter += 2
+		}
 	case 6:
-		// 6XKK
+		// 6XKK - store value in register (set register VX to the value KK)
 		m.registers[register] = uint8(value)
 	case 7:
-		// 7XKK
+		// 7XKK - add the value KK to the value that's in register VX
 		m.registers[register] += uint8(value)
 	}
 }
@@ -56,13 +73,24 @@ func main() {
 	var m MachineState
 	m.init()
 
-	m.memory[0x200] = 0x23
-	m.memory[0x201] = 0x00
+	m.memory[0x200] = 0x60
+	m.memory[0x201] = 0x0a
+
+	m.executeInstruction()
+
+	m.memory[0x202] = 0x40
+	m.memory[0x203] = 0x0a
 
 	m.executeInstruction()
 
 	fmt.Printf("program counter: %#x\n", m.programCounter)
-	fmt.Printf("stack: %#x\n", m.stack)
-	fmt.Printf("stack pointer: %#x\n", m.stackPointer)
 
+	// m.memory[0x300] = 0x00
+	// m.memory[0x301] = 0xee
+
+	// m.executeInstruction()
+
+	// fmt.Printf("program counter: %#x\n", m.programCounter)
+	// fmt.Printf("stack: %#x\n", m.stack)
+	// fmt.Printf("stack pointer: %#x\n", m.stackPointer)
 }
