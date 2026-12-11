@@ -32,7 +32,7 @@ func (m *MachineState) executeInstruction() {
 
 	// TODO: create func to do the extraction (ideally dynamic) and masking
 	value := instruction & 0x00FF
-	register := (instruction >> 8) & 0x000F
+	registerX := (instruction >> 8) & 0x000F
 
 	switch opcode {
 	case 0:
@@ -45,27 +45,39 @@ func (m *MachineState) executeInstruction() {
 	case 1:
 		// 1NNN - jump to address NNN
 		m.programCounter = instruction & 0x0FFF
+
 	case 2:
 		// 2NNN - calls NNN (subroutine)
 		m.stack[m.stackPointer] = m.programCounter
 		m.programCounter = instruction & 0x0FFF
 		m.stackPointer++
+
 	case 3:
 		// 3XKK - skip next instruction if register VX == KK
-		if m.registers[register] == byte(value) {
+		if m.registers[registerX] == byte(value) {
 			m.programCounter += 2
 		}
+
 	case 4:
 		// 4XKK - skip next instruction if register VX != KK
-		if m.registers[register] != byte(value) {
+		if m.registers[registerX] != byte(value) {
 			m.programCounter += 2
 		}
+
+	case 5:
+		// 5XYO - skip next instruction if register VX == VY
+		registerY := (instruction >> 4) & 0x000F
+		if m.registers[registerX] == m.registers[registerY] {
+			m.programCounter += 2
+		}
+
 	case 6:
 		// 6XKK - store value in register (set register VX to the value KK)
-		m.registers[register] = uint8(value)
+		m.registers[registerX] = uint8(value)
+
 	case 7:
 		// 7XKK - add the value KK to the value that's in register VX
-		m.registers[register] += uint8(value)
+		m.registers[registerX] += uint8(value)
 	}
 }
 
@@ -78,12 +90,19 @@ func main() {
 
 	m.executeInstruction()
 
-	m.memory[0x202] = 0x40
+	m.memory[0x202] = 0x63
 	m.memory[0x203] = 0x0a
 
 	m.executeInstruction()
-
 	fmt.Printf("program counter: %#x\n", m.programCounter)
+
+	m.memory[0x204] = 0x50
+	m.memory[0x205] = 0x30
+
+	m.executeInstruction()
+	fmt.Printf("program counter: %#x\n", m.programCounter)
+
+	// fmt.Printf("program counter: %#x\n", m.programCounter)
 
 	// m.memory[0x300] = 0x00
 	// m.memory[0x301] = 0xee
