@@ -78,6 +78,13 @@ func (m *MachineState) executeInstruction() {
 	case 7:
 		// 7XKK - add the value KK to the value that's in register VX
 		m.registers[registerX] += uint8(value)
+
+	case 9:
+		// 5XYO - skip next instruction if register VX != VY
+		registerY := (instruction >> 4) & 0x000F
+		if m.registers[registerX] != m.registers[registerY] {
+			m.programCounter += 2
+		}
 	}
 }
 
@@ -91,12 +98,12 @@ func main() {
 	m.executeInstruction()
 
 	m.memory[0x202] = 0x63
-	m.memory[0x203] = 0x0a
+	m.memory[0x203] = 0x0b
 
 	m.executeInstruction()
 	fmt.Printf("program counter: %#x\n", m.programCounter)
 
-	m.memory[0x204] = 0x50
+	m.memory[0x204] = 0x90
 	m.memory[0x205] = 0x30
 
 	m.executeInstruction()
