@@ -1,6 +1,8 @@
 package main
 
-import "fmt"
+import (
+	"fmt"
+)
 
 type MachineState struct {
 	memory         [4096]byte // 4kb of memory
@@ -162,7 +164,21 @@ func (m *MachineState) executeInstruction() {
 	case 0xB:
 		// BNNN - jump to address NNN + V0
 		m.programCounter = (instruction & 0x0FFF) + uint16(m.registers[0])
+	case 0xD:
+		// DXYN - read N bytes from memory starting at indexRegister
+		registerY := (instruction >> 4) & 0x000F
+		n := instruction & 0x000F
+		for row := uint16(0); row < n; row++ {
+			sprite := m.memory[m.indexRegister+row]
+			for col := uint16(0); col < 8; col++ {
+				mask := byte(1 << (7 - col))
+				if sprite&mask != 0 {
+					m.display[registerY][registerX+1] = !m.display[registerY][registerX+col]
+				}
+			}
+		}
 	}
+	
 }
 
 func main() {
