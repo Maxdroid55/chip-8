@@ -167,18 +167,29 @@ func (m *MachineState) executeInstruction() {
 	case 0xD:
 		// DXYN - read N bytes from memory starting at indexRegister
 		registerY := (instruction >> 4) & 0x000F
-		n := instruction & 0x000F
-		for row := uint16(0); row < n; row++ {
-			sprite := m.memory[m.indexRegister+row]
-			for col := uint16(0); col < 8; col++ {
+		n := int(instruction & 0x000F)
+
+		x := int(m.registers[registerX])
+		y := int(m.registers[registerY])
+		m.registers[15] = 0
+
+		for row := 0; row < n; row++ {
+			sprite := m.memory[m.indexRegister+uint16(row)]
+
+			for col := 0; col < 8; col++ {
 				mask := byte(1 << (7 - col))
+
 				if sprite&mask != 0 {
-					m.display[registerY][registerX+1] = !m.display[registerY][registerX+col]
+					px := (x + col) % 64
+					py := (y + row) % 32
+					if m.display[py][px] {
+						m.registers[15] = 1
+					}
+					m.display[py][px] = !m.display[py][px]
 				}
 			}
 		}
 	}
-	
 }
 
 func main() {
@@ -201,15 +212,18 @@ func main() {
 	fmt.Printf("registers(after): % #X\n", m.registers)
 	fmt.Printf("program counter: %#X\n", m.programCounter)*/
 
-	
-	m.display[0][0] = true
-	m.display[1][5] = true
-	m.display[1][6] = true
-	
-	m.memory[0x200] = 0x00
-	m.memory[0x201] = 0xE0
+	m.indexRegister = 0x300
+	m.memory[0x300] = 0xF0
+	m.memory[0x301] = 0xF0
+	// m.memory[0x301] = 0x90
 
-	fmt.Printf("% v\n\n", m.display)
+	m.memory[0x200] = 0xD0
+	m.memory[0x201] = 0x12
+
+	// fmt.Printf("% v\n\n", m.display)
 	m.executeInstruction()
-	fmt.Printf("% v", m.display)
+	m.programCounter = 0x200
+	m.executeInstruction()
+	fmt.Printf("% v \n % v", m.display[0], m.display[1])
+	fmt.Printf("%v\n", m.registers)
 }
