@@ -37,10 +37,13 @@ func (m *MachineState) executeInstruction() {
 	switch opcode {
 	case 0:
 		// return instruction
-		if instruction == 0x00EE {
+		switch instruction {
+		case 0x00EE:
 			m.stackPointer--
 			m.programCounter = m.stack[m.stackPointer]
 			m.stack[m.stackPointer] = 0
+		case 0x00E0:
+			clear(m.display[:])
 		}
 	case 1:
 		// 1NNN - jump to address NNN
@@ -155,6 +158,10 @@ func (m *MachineState) executeInstruction() {
 	case 0xA:
 		// ANNN - store NNN in registers
 		m.indexRegister = instruction & 0x0FFF
+
+	case 0xB:
+		// BNNN - jump to address NNN + V0
+		m.programCounter = (instruction & 0x0FFF) + uint16(m.registers[0])
 	}
 }
 
@@ -162,18 +169,31 @@ func main() {
 	var m MachineState
 	m.init()
 
-	m.memory[0x200] = 0x61
-	m.memory[0x201] = 0x81
-	m.executeInstruction()
+	// m.memory[0x200] = 0x60
+	// m.memory[0x201] = 0x05
+	// m.executeInstruction()
 
 	// m.memory[0x202] = 0x62
 	// m.memory[0x203] = 0x30
 	// m.executeInstruction()
-	fmt.Printf("registers(after): % #X\n", m.registers)
+	/*fmt.Printf("registers(after): % #X\n", m.registers)
 
-	m.memory[0x202] = 0x81
-	m.memory[0x203] = 0x2E
+	m.memory[0x202] = 0xB2
+	m.memory[0x203] = 0x34
 	m.executeInstruction()
 
 	fmt.Printf("registers(after): % #X\n", m.registers)
+	fmt.Printf("program counter: %#X\n", m.programCounter)*/
+
+	
+	m.display[0][0] = true
+	m.display[1][5] = true
+	m.display[1][6] = true
+	
+	m.memory[0x200] = 0x00
+	m.memory[0x201] = 0xE0
+
+	fmt.Printf("% v\n\n", m.display)
+	m.executeInstruction()
+	fmt.Printf("% v", m.display)
 }
