@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"math/rand"
+	"slices"
 )
 
 type MachineState struct {
@@ -15,6 +16,7 @@ type MachineState struct {
 	delay          uint8
 	soundTimer     uint8
 	display        [32][64]bool
+	keyboard       [16]bool // stores which key is pressed (0-F)
 }
 
 func (m *MachineState) init() {
@@ -39,9 +41,9 @@ func (m *MachineState) executeInstruction() {
 
 	switch opcode {
 	case 0:
-		// return instruction
 		switch instruction {
 		case 0x00EE:
+			// return instruction
 			m.stackPointer--
 			m.programCounter = m.stack[m.stackPointer]
 			m.stack[m.stackPointer] = 0
@@ -167,7 +169,7 @@ func (m *MachineState) executeInstruction() {
 		m.programCounter = (instruction & 0x0FFF) + uint16(m.registers[0])
 
 	case 0xC:
-		// CXKK - put a random byte, ANDed with KK, into VX.
+		// CXKK - put a random byte, ANDed with KK, into VX
 		randNum := rand.Intn(256)
 		m.registers[registerX] = byte(randNum) & byte(instruction&0x00FF)
 
@@ -196,9 +198,34 @@ func (m *MachineState) executeInstruction() {
 				}
 			}
 		}
+	case 0xE:
+		subOpCode := instruction & 0x00FF
+
+		switch subOpCode {
+		case 0x9E:
+			// EX9E - skip the next instruction when the key numbered by VX is pressed
+			if m.keyboard[m.registers[registerX]] {
+				m.programCounter += 2
+			}
+		case 0xA1:
+			// EXA1 - skip when the key numbered by VX is not pressed
+			if !m.keyboard[m.registers[registerX]] {
+				m.programCounter += 2
+			}
+		}
+
 	case 0xF:
 		subOpCode := instruction & 0x00FF
+
 		switch subOpCode {
+		case 0x0A:
+			// FX0A - waits for a key press and stores that key’s number in VX
+			index := slices.Index(m.keyboard[:], true)
+			if index >= 0 {
+				m.registers[registerX] = byte(index)
+			} else {
+				m.programCounter -= 2 // move back PC so same the instruction is tried again (check if a key is pressed)
+			}
 		case 0x1E:
 			// FX1E - add VX to index
 			m.indexRegister += uint16(m.registers[registerX])
@@ -211,6 +238,10 @@ func (m *MachineState) executeInstruction() {
 		case 0x18:
 			// FX18 - copy VX into the sound timer
 			m.soundTimer = m.registers[registerX]
+		case 0x29:
+			// FX29 - set font character address. Each standard CHIP-8 font character uses 5 bytes
+			m.indexRegister = 0x50 + (5 * uint16(m.registers[registerX]))
+
 		case 0x55:
 			// FX55 - store registers V0 through VX in memory, starting at address
 			for x := 0; x <= int(registerX); x++ {
@@ -224,6 +255,7 @@ func (m *MachineState) executeInstruction() {
 		case 0x33:
 			// FX33 - stores VX as decimal digits in memory
 			value := int(m.registers[registerX])
+
 			m.memory[m.indexRegister] = byte(value / 100)
 			m.memory[m.indexRegister+1] = byte((value / 10) % 10)
 			m.memory[m.indexRegister+2] = byte(value % 10)
@@ -235,11 +267,18 @@ func main() {
 	var m MachineState
 	m.init()
 
-	m.memory[0x200] = 0xC1
-	m.memory[0x201] = 0x0F
+	m.memory[0x200] = 0x60
+	m.memory[0x201] = 0xA
 
 	m.executeInstruction()
 
+	m.memory[0x202] = 0xF0
+	m.memory[0x203] = 0x29
+
+	fmt.Printf("%#X\n", m.indexRegister)
+
+	m.executeInstruction()
+	fmt.Printf("%#X\n", m.indexRegister)
+	fmt.Printf("%#X\n", m.registers)
 	// fmt.Printf("% v \n % v", m.display[0], m.display[1])
-	fmt.Printf("% #X\n", m.registers[1])
 }
