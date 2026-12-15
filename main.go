@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"math/rand"
 )
 
 type MachineState struct {
@@ -164,6 +165,12 @@ func (m *MachineState) executeInstruction() {
 	case 0xB:
 		// BNNN - jump to address NNN + V0
 		m.programCounter = (instruction & 0x0FFF) + uint16(m.registers[0])
+
+	case 0xC:
+		// CXKK - put a random byte, ANDed with KK, into VX.
+		randNum := rand.Intn(256)
+		m.registers[registerX] = byte(randNum) & byte(instruction&0x00FF)
+
 	case 0xD:
 		// DXYN - read N bytes from memory starting at indexRegister
 		registerY := (instruction >> 4) & 0x000F
@@ -189,6 +196,38 @@ func (m *MachineState) executeInstruction() {
 				}
 			}
 		}
+	case 0xF:
+		subOpCode := instruction & 0x00FF
+		switch subOpCode {
+		case 0x1E:
+			// FX1E - add VX to index
+			m.indexRegister += uint16(m.registers[registerX])
+		case 0x07:
+			// FX07 - copy the delay timer into VX
+			m.registers[registerX] = m.delay
+		case 0x15:
+			// FX15 - copy VX into the delay timer
+			m.delay = m.registers[registerX]
+		case 0x18:
+			// FX18 - copy VX into the sound timer
+			m.soundTimer = m.registers[registerX]
+		case 0x55:
+			// FX55 - store registers V0 through VX in memory, starting at address
+			for x := 0; x <= int(registerX); x++ {
+				m.memory[m.indexRegister+uint16(x)] = m.registers[x]
+			}
+		case 0x65:
+			// FX65 - load V0 through VX from memory starting at I.
+			for x := 0; x <= int(registerX); x++ {
+				m.registers[x] = m.memory[m.indexRegister+uint16(x)]
+			}
+		case 0x33:
+			// FX33 - stores VX as decimal digits in memory
+			value := int(m.registers[registerX])
+			m.memory[m.indexRegister] = byte(value / 100)
+			m.memory[m.indexRegister+1] = byte((value / 10) % 10)
+			m.memory[m.indexRegister+2] = byte(value % 10)
+		}
 	}
 }
 
@@ -196,34 +235,11 @@ func main() {
 	var m MachineState
 	m.init()
 
-	// m.memory[0x200] = 0x60
-	// m.memory[0x201] = 0x05
-	// m.executeInstruction()
+	m.memory[0x200] = 0xC1
+	m.memory[0x201] = 0x0F
 
-	// m.memory[0x202] = 0x62
-	// m.memory[0x203] = 0x30
-	// m.executeInstruction()
-	/*fmt.Printf("registers(after): % #X\n", m.registers)
-
-	m.memory[0x202] = 0xB2
-	m.memory[0x203] = 0x34
 	m.executeInstruction()
 
-	fmt.Printf("registers(after): % #X\n", m.registers)
-	fmt.Printf("program counter: %#X\n", m.programCounter)*/
-
-	m.indexRegister = 0x300
-	m.memory[0x300] = 0xF0
-	m.memory[0x301] = 0xF0
-	// m.memory[0x301] = 0x90
-
-	m.memory[0x200] = 0xD0
-	m.memory[0x201] = 0x12
-
-	// fmt.Printf("% v\n\n", m.display)
-	m.executeInstruction()
-	m.programCounter = 0x200
-	m.executeInstruction()
-	fmt.Printf("% v \n % v", m.display[0], m.display[1])
-	fmt.Printf("%v\n", m.registers)
+	// fmt.Printf("% v \n % v", m.display[0], m.display[1])
+	fmt.Printf("% #X\n", m.registers[1])
 }
